@@ -49,7 +49,10 @@ export async function listRecords(r: Resource, ctx: Ctx, p: ListParams) {
   const dir = p.dir === "asc" || p.dir === "desc" ? p.dir : r.sort.dir;
   const where = buildWhere(r, ctx, p);
   const d = delegate(r);
-  const [rows, total] = await Promise.all([d.findMany({ where, orderBy: [{ [field]: { sort: dir, nulls: "last" } }, { id: "asc" }], skip: (page - 1) * per, take: per }), d.count({ where })]);
+  const q = (orderBy: unknown) => d.findMany({ where, orderBy, skip: (page - 1) * per, take: per });
+  // "nulls last" is only valid on optional columns; required columns fall back to a plain sort.
+  const rowsP = q([{ [field]: { sort: dir, nulls: "last" } }, { id: "asc" }]).catch(() => q([{ [field]: dir }, { id: "asc" }]));
+  const [rows, total] = await Promise.all([rowsP, d.count({ where })]);
   return { rows, total, page, per, sort: field, dir };
 }
 
