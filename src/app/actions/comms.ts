@@ -29,3 +29,33 @@ export async function markNotifications(ids: string[] | "all"): Promise<R> {
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/** Generic "turn this into a task" used by Content Authority and the assistant's plan. */
+export async function createTask(input: { title: string; description?: string; relatedType?: string; relatedId?: string; priority?: "high" | "normal" | "low" }): Promise<{ ok?: boolean; error?: string }> {
+  try {
+    const ctx = await requirePermission("records.write");
+    const title = String(input.title ?? "").trim().slice(0, 200);
+    if (title.length < 3) return { error: "Task title is too short." };
+    const dup = await db.task.findFirst({ where: { workspaceId: ctx.workspace.id, title, status: { not: "done" } } });
+    if (dup) return { error: "That task is already open." };
+    await db.task.create({ data: { workspaceId: ctx.workspace.id, title, description: input.description?.slice(0, 2000) ?? null, relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null, priority: input.priority ?? "normal" } });
+    revalidatePath("/tasks");
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not create the task." };
+  }
+}
+
+export async function saveSegmentFilters(id: string, f: { status?: string; reviewStatus?: string; channel?: string; tags?: string[] }): Promise<{ ok?: boolean; error?: string }> {
+  try {
+    const ctx = await requirePermission("records.write");
+    const s = await db.segment.findFirst({ where: { id, workspaceId: ctx.workspace.id } });
+    if (!s) return { error: "Segment not found." };
+    const clean = z.object({ status: z.string().max(40).optional(), reviewStatus: z.string().max(40).optional(), channel: z.string().max(20).optional(), tags: z.array(z.string().max(40)).max(20).optional() }).parse(f);
+    await db.segment.update({ where: { id }, data: { filters: Object.fromEntries(Object.entries(clean).filter(([, v]) => (Array.isArray(v) ? v.length : v))) } });
+    revalidatePath(`/segments/${id}`);
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not save." };
+  }
+}
