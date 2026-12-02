@@ -1,4 +1,5 @@
 import "server-only";
+import { dispatchWebhook } from "./webhooks";
 import { FINAL_STAGES } from "@/lib/defaults";
 import type { Ctx } from "./auth";
 import { db } from "./db";
@@ -21,7 +22,10 @@ type LogLine = { at: string; step: number; type: string; result: string };
 type Step = { type: string; config: Record<string, unknown> };
 
 /** Starts every active automation in the workspace that listens to this trigger. */
+const HOOK_EVENTS: Record<string, string> = { contact_created: "contact.created", review_verified: "review.verified", feedback_submitted: "feedback.submitted", testimonial_submitted: "testimonial.submitted" };
+
 export async function fireTrigger(workspaceId: string, trigger: string, contactId: string, meta: Record<string, unknown> = {}) {
+  if (HOOK_EVENTS[trigger]) await dispatchWebhook(workspaceId, HOOK_EVENTS[trigger], { contactId, ...meta }).catch(() => undefined);
   const autos = await db.automation.findMany({ where: { workspaceId, trigger, active: true } });
   for (const a of autos) {
     const cfg = a.triggerConfig as { tag?: string };
@@ -203,6 +207,12 @@ export async function tick() {
       await db.campaignMember.update({ where: { id: m.id }, data: { status: res.ok ? "sent" : "failed" } });
       if (res.ok && res.waUrl) await db.task.create({ data: { workspaceId: c.workspaceId, title: `Send WhatsApp review request to ${m.contact.firstName}`, description: `Open and press send:\n${res.waUrl}`, priority: "high", dueAt: now, relatedType: "contact", relatedId: m.contactId } });
     }
+  }
+  // Retention: delete message bodies older than the workspace setting (0 = keep). Consent records are untouched.
+  const ret = await db.appSetting.findMany({ where: { key: "retention_days" } });
+  for (const r of ret) {
+    const days = Number(r.value);
+    if (days > 0) await db.message.deleteMany({ where: { workspaceId: r.workspaceId, createdAt: { lt: new Date(now.getTime() - days * 86400000) } } });
   }
   return out;
 }
