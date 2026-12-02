@@ -6,6 +6,7 @@ import { FINAL_STAGES } from "@/lib/defaults";
 import { requirePermission } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { activity, notify } from "@/lib/server/log";
+import { dispatchWebhook } from "@/lib/server/webhooks";
 import { deliver } from "@/lib/server/messaging";
 import { canRequest, createRequest, render, templateVars } from "@/lib/server/requests";
 
@@ -128,6 +129,7 @@ export async function runCampaignSend(id: string): Promise<R> {
   }
   await activity(ctx.workspace.id, ctx.user.name, "launched", "campaign", id, `Campaign ${c.name}: ${sent} prepared or sent, ${skipped.length} skipped`);
   await notify(ctx.workspace.id, "campaign", `Campaign "${c.name}" launched`, `${sent} sent or prepared · ${skipped.length} skipped`, `/campaigns/${id}`);
+  await dispatchWebhook(ctx.workspace.id, "campaign.launched", { campaignId: id, name: c.name, sent, skipped: skipped.length }).catch(() => undefined);
   revalidatePath(`/campaigns/${id}`);
   return { ok: true, sent, skipped, manual };
 }

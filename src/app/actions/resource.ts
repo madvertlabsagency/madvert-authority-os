@@ -1,6 +1,7 @@
 "use server";
 
 import Papa from "papaparse";
+import { dispatchWebhook } from "@/lib/server/webhooks";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/server/auth";
 import { activity } from "@/lib/server/log";
@@ -25,6 +26,7 @@ export async function saveRecord(resource: string, id: string | null, input: Rec
       for (const tag of newTags) await fireTrigger(ctx.workspace.id, "contact_tagged", cid, { tag }).catch(() => {});
       if (rec.optedOut && !before?.optedOut) await fireTrigger(ctx.workspace.id, "opted_out", cid).catch(() => {});
     }
+    if (r.model === "review" && !id) await dispatchWebhook(ctx.workspace.id, "review.created", { reviewId: String(rec.id), platform: rec.platform, rating: rec.rating == null ? null : Number(rec.rating) }).catch(() => {});
     await activity(ctx.workspace.id, ctx.user.name, id ? "updated" : "created", r.singular, String(rec.id), `${id ? "Updated" : "Created"} ${r.singular}`);
     revalidatePath("/", "layout");
     return { ok: true, id: String(rec.id) };

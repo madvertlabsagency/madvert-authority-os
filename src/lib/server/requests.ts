@@ -4,6 +4,7 @@ import type { Ctx } from "./auth";
 import { newToken, open, seal } from "./crypto";
 import { db } from "./db";
 import { activity } from "./log";
+import { dispatchWebhook } from "./webhooks";
 
 export const appUrl = () => (process.env.APP_URL || "http://localhost:3400").replace(/\/$/, "");
 export const reviewLink = (token: string) => `${appUrl()}/r/${token}`;
@@ -73,6 +74,7 @@ export async function setStage(workspaceId: string, requestId: string, stage: st
   const r = await db.reviewRequest.update({ where: { id: requestId }, data: { stage, ...(FINAL_STAGES.includes(stage) ? { completedAt: new Date(), nextFollowUpAt: null } : {}) } });
   await db.contact.update({ where: { id: r.contactId }, data: { reviewStatus: stage, ...(stage === "opted_out" ? { optedOut: true, optedOutAt: new Date() } : {}) } });
   await db.reviewEvent.create({ data: { workspaceId, requestId, type: "stage_change", data: { stage, actor } } });
+  await dispatchWebhook(workspaceId, "request.stage_changed", { requestId, contactId: r.contactId, stage }).catch(() => undefined);
   return r;
 }
 
