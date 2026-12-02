@@ -1,0 +1,222 @@
+@import "tailwindcss";
+@import "@fontsource/geist-sans/400.css";
+@import "@fontsource/geist-sans/500.css";
+@import "@fontsource/geist-sans/600.css";
+@import "@fontsource/geist-sans/700.css";
+@import "@fontsource/sora/600.css";
+@import "@fontsource/sora/700.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/800.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* MADVERT Authority OS design tokens. Dark is the default; [data-theme="light"] swaps surfaces. */
+@theme {
+  --font-sans: "Geist Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sora", "Geist Sans", ui-sans-serif, sans-serif;
+  --font-num: "Manrope", "Geist Sans", ui-sans-serif, sans-serif;
+
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-card: var(--card);
+  --color-elev: var(--elev);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+
+  --color-blue: #00b4ff;
+  --color-cyan: #00e5ff;
+  --color-violet: #795cff;
+  --color-emerald: #22c997;
+  --color-amber: #f5b942;
+  --color-red: #f06575;
+}
+
+:root,
+[data-theme="dark"] {
+  --bg: #080d18;
+  --bg-2: #0d1424;
+  --card: #111c30;
+  --elev: #17243a;
+  --line: rgba(148, 163, 184, 0.13);
+  --line-strong: rgba(148, 163, 184, 0.24);
+  --fg: #f5f8ff;
+  --muted: #94a3b8;
+  --faint: #64748b;
+  --glass: rgba(17, 28, 48, 0.62);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f4f7fc;
+  --bg-2: #eaf0f8;
+  --card: #ffffff;
+  --elev: #f7f9fd;
+  --line: rgba(15, 23, 42, 0.09);
+  --line-strong: rgba(15, 23, 42, 0.16);
+  --fg: #0b1220;
+  --muted: #55627a;
+  --faint: #8592a8;
+  --glass: rgba(255, 255, 255, 0.72);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 14px 32px -22px rgba(15, 23, 42, 0.22);
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection {
+  background: rgba(0, 180, 255, 0.3);
+}
+
+/* Slow ambient mesh behind the app */
+.mesh::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 15% 10%, rgba(0, 180, 255, 0.13), transparent 70%),
+    radial-gradient(35% 30% at 85% 15%, rgba(121, 92, 255, 0.12), transparent 70%),
+    radial-gradient(40% 40% at 60% 100%, rgba(0, 229, 255, 0.07), transparent 70%);
+  animation: mesh-drift 28s ease-in-out infinite alternate;
+}
+[data-theme="light"] .mesh::before {
+  opacity: 0.6;
+}
+@keyframes mesh-drift {
+  to {
+    transform: translate3d(3%, 2%, 0) scale(1.05);
+  }
+}
+
+@utility text-grad {
+  background: linear-gradient(90deg, #00b4ff, #00e5ff 45%, #795cff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility bg-grad {
+  background: linear-gradient(120deg, #00b4ff, #00e5ff 50%, #795cff);
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-[0.85rem] font-semibold whitespace-nowrap transition focus-visible:ring-3 focus-visible:ring-blue/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-sm {
+  @apply px-2.5 py-1.5 text-[0.78rem];
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-card;
+    box-shadow: var(--shadow);
+  }
+  .glass {
+    @apply rounded-2xl border border-line backdrop-blur-xl;
+    background: var(--glass);
+  }
+  /* Animated gradient border for hero cards */
+  .grad-border {
+    position: relative;
+    border-radius: 1rem;
+    background: var(--card);
+    isolation: isolate;
+  }
+  .grad-border::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: conic-gradient(from var(--a, 0deg), #00b4ff, #00e5ff, #795cff, #00b4ff);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.7;
+    animation: spin-border 8s linear infinite;
+    z-index: -1;
+  }
+  .label {
+    @apply mb-1.5 block text-[0.72rem] font-semibold tracking-[0.06em] text-muted uppercase;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line-strong bg-bg-2 px-3 py-2 text-[0.88rem] text-fg transition outline-none placeholder:text-faint focus:border-blue focus:ring-3 focus:ring-blue/20 disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply btn text-[#04101f] shadow-[0_8px_24px_-10px_rgba(0,180,255,0.7)] hover:brightness-110;
+    background: linear-gradient(120deg, #00b4ff, #00e5ff 60%, #8f7bff);
+  }
+  .btn-secondary {
+    @apply btn border border-line-strong bg-elev text-fg hover:border-blue/50;
+  }
+  .btn-ghost {
+    @apply btn text-muted hover:bg-elev hover:text-fg;
+  }
+  .btn-danger {
+    @apply btn border border-red/40 bg-red/10 text-red hover:bg-red/20;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.7rem] font-semibold whitespace-nowrap;
+  }
+  .table {
+    @apply w-full text-left text-[0.85rem];
+  }
+  .table th {
+    @apply sticky top-0 z-[1] border-b border-line bg-card px-3 py-2.5 text-[0.7rem] font-semibold tracking-[0.06em] text-muted uppercase;
+  }
+  .table td {
+    @apply border-b border-line px-3 py-2.5 align-middle;
+  }
+  .table tbody tr {
+    @apply transition-colors hover:bg-elev/60;
+  }
+  .eyebrow {
+    @apply text-[0.7rem] font-semibold tracking-[0.16em] text-blue uppercase;
+  }
+  .h-display {
+    @apply font-[family-name:var(--font-display)] font-bold tracking-tight;
+  }
+  .num {
+    font-family: var(--font-num);
+    font-feature-settings: "tnum";
+  }
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-elev;
+  }
+}
+
+@property --a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes spin-border {
+  to {
+    --a: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

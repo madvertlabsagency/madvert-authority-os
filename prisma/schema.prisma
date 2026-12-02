@@ -1,0 +1,954 @@
+// MADVERT Authority OS — relational schema (PostgreSQL / Supabase).
+// Conventions:
+//  - Every tenant-owned table has workspaceId and is only queried through the workspace-scoped data layer.
+//  - isDemo marks seeded demonstration records. Demo rows are hidden unless the workspace has Demo Mode on,
+//    and can be deleted in one action without touching real records.
+//  - deletedAt = soft delete for customer-facing records.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/* ───────────── Identity, tenancy, access ───────────── */
+
+model User {
+  id           String            @id @default(cuid())
+  email        String            @unique
+  name         String
+  passwordHash String
+  isSuperAdmin Boolean           @default(false)
+  lastLoginAt  DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  memberships  WorkspaceMember[]
+  resetTokens  PasswordReset[]
+
+  @@map("users")
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("password_resets")
+}
+
+model Workspace {
+  id           String            @id @default(cuid())
+  name         String
+  slug         String            @unique
+  logoUrl      String?
+  brandColor   String            @default("#00B4FF")
+  accentColor  String            @default("#795CFF")
+  timezone     String            @default("Asia/Karachi")
+  demoMode     Boolean           @default(true)
+  testMode     Boolean           @default(true) // no live messages leave the system while on
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  archivedAt   DateTime?
+  members      WorkspaceMember[]
+
+  @@map("workspaces")
+}
+
+model Role {
+  id          String           @id // super_admin | owner | manager | member | analyst | viewer
+  name        String
+  description String
+  rank        Int
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id // e.g. contacts.write
+  description String
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String    @default("member")
+  title       String?
+  invitedAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model AppSetting {
+  id          String   @id @default(cuid())
+  workspaceId String
+  key         String
+  value       Json
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, key])
+  @@map("app_settings")
+}
+
+/* ───────────── Brand ───────────── */
+
+model BusinessProfile {
+  id               String   @id @default(cuid())
+  workspaceId      String   @unique
+  companyName      String
+  legalName        String?
+  description      String?
+  shortDescription String?
+  tagline          String?
+  website          String?
+  email            String?
+  phone            String?
+  address          String?
+  city             String?
+  country          String?
+  postalCode       String?
+  hours            String?
+  logoUrl          String?
+  brandColors      String[]
+  founderName      String?
+  founderTitle     String?
+  foundingYear     Int?
+  services         String[]
+  serviceCategories String[]
+  industries       String[]
+  markets          String[]
+  socialProfiles   Json     @default("[]") // [{ platform, url, verified }]
+  certifications   String[]
+  awards           String[]
+  caseStudies      Json     @default("[]")
+  team             Json     @default("[]")
+  descriptions     Json     @default("[]") // directory-specific descriptions [{ label, limit, text }]
+  updatedAt        DateTime @updatedAt
+
+  @@map("business_profiles")
+}
+
+/// Global catalogue of directories and platforms (not tenant-owned).
+model PlatformDirectory {
+  id                   String            @id @default(cuid())
+  key                  String            @unique
+  name                 String
+  category             String // agency_directory | business_directory | social | pakistan_directory | review_platform
+  homepage             String
+  registrationUrl      String?
+  logoUrl              String?
+  countryEligibility   String? // e.g. "Global, includes Pakistan" or "Verification Required"
+  verification         String?
+  pricing              String? // free | freemium | paid
+  supportsReviews      Boolean           @default(false)
+  supportsBusinessInfo Boolean           @default(true)
+  reviewMechanism      String? // how reviews are submitted on this platform
+  defaultPriority      Int               @default(3)
+  source               String?
+  notes                String?
+  listings             BusinessListing[]
+
+  @@map("platform_directory")
+}
+
+model BusinessListing {
+  id              String                @id @default(cuid())
+  workspaceId     String
+  platformId      String
+  platform        PlatformDirectory     @relation(fields: [platformId], references: [id])
+  status          String                @default("not_started") // not_started | in_progress | submitted | awaiting_verification | active | needs_updating | rejected | not_eligible
+  verification    String                @default("unverified") // verified | verification_required | unverified
+  profileUrl      String?
+  reviewUrl       String?
+  publicReviewsUrl String?
+  registrationUrl String?
+  priority        Int                   @default(3)
+  completion      Int                   @default(0)
+  reviewCount     Int?
+  rating          Decimal?              @db.Decimal(3, 2)
+  lastVerifiedAt  DateTime?
+  notes           String?
+  isDemo          Boolean               @default(false)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  verifications   ListingVerification[]
+
+  @@unique([workspaceId, platformId])
+  @@index([workspaceId, status])
+  @@map("business_listings")
+}
+
+model ListingVerification {
+  id         String          @id @default(cuid())
+  listingId  String
+  listing    BusinessListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  result     String // verified | not_found | mismatch
+  checkedUrl String?
+  notes      String?
+  checkedBy  String?
+  createdAt  DateTime        @default(now())
+
+  @@map("listing_verifications")
+}
+
+/* ───────────── CRM ───────────── */
+
+model Company {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  website     String?
+  industry    String?
+  country     String?
+  notes       String?
+  isDemo      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  contacts    Contact[]
+
+  @@index([workspaceId, name])
+  @@map("companies")
+}
+
+model Contact {
+  id                   String                  @id @default(cuid())
+  workspaceId          String
+  firstName            String
+  lastName             String?
+  email                String?
+  phone                String?
+  whatsapp             String?
+  companyId            String?
+  company              Company?                @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  website              String?
+  country              String?
+  timezone             String?
+  preferredChannel     String                  @default("whatsapp") // whatsapp | email | sms
+  services             String[]
+  projectName          String?
+  projectCompletedAt   DateTime?
+  accountManager       String?
+  status               String                  @default("active") // lead | active | completed | churned
+  reviewStatus         String                  @default("eligible") // pipeline stage key
+  lastContactedAt      DateTime?
+  nextFollowUpAt       DateTime?
+  tags                 String[]
+  customFields         Json                    @default("{}")
+  optedOut             Boolean                 @default(false)
+  optedOutAt           DateTime?
+  isDemo               Boolean                 @default(false)
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  deletedAt            DateTime?
+  notes                ContactNote[]
+  consents             CommunicationConsent[]
+  requests             ReviewRequest[]
+  reviews              Review[]
+  feedback             CustomerFeedback[]
+  testimonials         Testimonial[]
+  messages             Message[]
+  campaignMemberships  CampaignMember[]
+
+  @@index([workspaceId, reviewStatus])
+  @@index([workspaceId, email])
+  @@index([workspaceId, phone])
+  @@map("contacts")
+}
+
+model ContactTag {
+  id          String @id @default(cuid())
+  workspaceId String
+  name        String
+  color       String @default("#00B4FF")
+
+  @@unique([workspaceId, name])
+  @@map("contact_tags")
+}
+
+model ContactNote {
+  id        String   @id @default(cuid())
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  body      String
+  author    String
+  createdAt DateTime @default(now())
+
+  @@map("contact_notes")
+}
+
+model CommunicationConsent {
+  id        String   @id @default(cuid())
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  channel   String // whatsapp | email | sms
+  granted   Boolean
+  source    String // manual | portal | import | unsubscribe_link
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([contactId, channel])
+  @@map("communication_consents")
+}
+
+model Segment {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  filters     Json     @default("{}") // { q, status, reviewStatus, tags[], channel, optedOut }
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@map("segments")
+}
+
+/* ───────────── Review collection ───────────── */
+
+model ReviewPage {
+  id            String               @id @default(cuid())
+  workspaceId   String
+  name          String
+  slug          String
+  template      String               @default("premium_gradient")
+  headline      String               @default("Your Experience Matters.")
+  subtext       String               @default("Share your honest experience and help other businesses make informed decisions.")
+  logoUrl       String?
+  brandColor    String               @default("#00B4FF")
+  accentColor   String               @default("#795CFF")
+  ctaLabel      String               @default("Share feedback")
+  allowWritten  Boolean              @default(true)
+  allowVideo    Boolean              @default(true)
+  allowAudio    Boolean              @default(true)
+  askRating     Boolean              @default(true)
+  showCopyTool  Boolean              @default(true)
+  thankYou      String               @default("Thank you. Your feedback means a lot to our team.")
+  utmCampaign   String?
+  published     Boolean              @default(true)
+  isDemo        Boolean              @default(false)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  platforms     ReviewPagePlatform[]
+  requests      ReviewRequest[]
+
+  @@unique([workspaceId, slug])
+  @@map("review_pages")
+}
+
+model ReviewPagePlatform {
+  id        String     @id @default(cuid())
+  pageId    String
+  page      ReviewPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  platform  String // directory key or "custom"
+  label     String
+  url       String
+  enabled   Boolean    @default(true)
+  position  Int        @default(0)
+
+  @@index([pageId, position])
+  @@map("review_page_platforms")
+}
+
+model ReviewCampaign {
+  id              String           @id @default(cuid())
+  workspaceId     String
+  name            String
+  objective       String?
+  status          String           @default("draft") // draft | scheduled | active | paused | completed
+  channel         String           @default("whatsapp")
+  pageId          String?
+  templateId      String?
+  destinations    String[]
+  sendAt          DateTime?
+  followUps       Json             @default("[3, 7]") // days after first send
+  maxFollowUps    Int              @default(2)
+  approvedBy      String?
+  approvedAt      DateTime?
+  isDemo          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  members         CampaignMember[]
+  requests        ReviewRequest[]
+
+  @@index([workspaceId, status])
+  @@map("review_campaigns")
+}
+
+model CampaignMember {
+  id         String         @id @default(cuid())
+  campaignId String
+  contactId  String
+  campaign   ReviewCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact    Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status     String         @default("pending")
+  addedAt    DateTime       @default(now())
+
+  @@unique([campaignId, contactId])
+  @@map("campaign_members")
+}
+
+model ReviewRequest {
+  id           String          @id @default(cuid())
+  workspaceId  String
+  contactId    String
+  contact      Contact         @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  pageId       String?
+  page         ReviewPage?     @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  campaignId   String?
+  campaign     ReviewCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  tokenHash    String          @unique
+  tokenHint    String // last 6 characters, for support
+  tokenEnc     String? // AES-GCM encrypted token so the link can be shown again to the team
+  channel      String          @default("whatsapp")
+  stage        String          @default("eligible")
+  serviceName  String?
+  sentAt       DateTime?
+  openedAt     DateTime?
+  completedAt  DateTime?
+  followUpCount Int            @default(0)
+  nextFollowUpAt DateTime?
+  expiresAt    DateTime?
+  isDemo       Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  events       ReviewEvent[]
+
+  @@index([workspaceId, stage])
+  @@index([nextFollowUpAt])
+  @@map("review_requests")
+}
+
+model ReviewEvent {
+  id          String        @id @default(cuid())
+  workspaceId String
+  requestId   String?
+  request     ReviewRequest? @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  type        String // sent | opened | portal_visit | feedback | platform_click | copy_review | testimonial | opt_out | stage_change
+  data        Json          @default("{}")
+  isDemo      Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  @@index([workspaceId, type, createdAt])
+  @@map("review_events")
+}
+
+model Review {
+  id            String           @id @default(cuid())
+  workspaceId   String
+  contactId     String?
+  contact       Contact?         @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  reviewerName  String
+  companyName   String?
+  platform      String
+  rating        Decimal?         @db.Decimal(3, 1)
+  title         String?
+  content       String?
+  url           String?
+  publishedAt   DateTime?
+  source        String           @default("manual") // manual | csv | api
+  verification  String           @default("unverified") // unverified | verified | synced
+  sentiment     String? // positive | neutral | negative
+  service       String?
+  project       String?
+  responseStatus String          @default("none") // none | draft | responded
+  assignee      String?
+  flagged       Boolean          @default(false)
+  tags          String[]
+  internalNotes String?
+  attachments   Json             @default("[]")
+  isDemo        Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  deletedAt     DateTime?
+  responses     ReviewResponse[]
+
+  @@index([workspaceId, platform])
+  @@index([workspaceId, publishedAt])
+  @@map("reviews")
+}
+
+model ReviewResponse {
+  id        String   @id @default(cuid())
+  reviewId  String
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  body      String
+  status    String   @default("draft") // draft | posted
+  author    String
+  createdAt DateTime @default(now())
+
+  @@map("review_responses")
+}
+
+model CustomerFeedback {
+  id          String   @id @default(cuid())
+  workspaceId String
+  contactId   String?
+  contact     Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  requestId   String?
+  rating      Int?
+  body        String
+  sentiment   String?
+  status      String   @default("new") // new | acknowledged | resolved
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, status])
+  @@map("customer_feedback")
+}
+
+model Testimonial {
+  id            String               @id @default(cuid())
+  workspaceId   String
+  contactId     String?
+  contact       Contact?             @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  requestId     String?
+  type          String               @default("written") // written | video | audio
+  name          String
+  designation   String?
+  companyName   String?
+  project       String?
+  body          String?
+  answers       Json                 @default("{}")
+  status        String               @default("pending") // pending | approved | rejected
+  featured      Boolean              @default(false)
+  isDemo        Boolean              @default(false)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  files         TestimonialFile[]
+  consents      PublicationConsent[]
+
+  @@index([workspaceId, status])
+  @@map("testimonials")
+}
+
+model TestimonialFile {
+  id            String      @id @default(cuid())
+  testimonialId String
+  testimonial   Testimonial @relation(fields: [testimonialId], references: [id], onDelete: Cascade)
+  kind          String // video | audio | logo | photo | attachment
+  storageKey    String
+  mime          String
+  size          Int
+  createdAt     DateTime    @default(now())
+
+  @@map("testimonial_files")
+}
+
+model PublicationConsent {
+  id            String      @id @default(cuid())
+  testimonialId String
+  testimonial   Testimonial @relation(fields: [testimonialId], references: [id], onDelete: Cascade)
+  scope         String // website | social | advertising | case_study | internal_only
+  granted       Boolean
+  createdAt     DateTime    @default(now())
+
+  @@unique([testimonialId, scope])
+  @@map("publication_consents")
+}
+
+model Widget {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  type        String   @default("carousel") // carousel | grid | cards | badge | video_wall | summary
+  theme       String   @default("dark")
+  platforms   String[]
+  minRating   Int      @default(4)
+  maxItems    Int      @default(9)
+  publicKey   String   @unique
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("widgets")
+}
+
+/* ───────────── Communication ───────────── */
+
+model CommunicationTemplate {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  channel     String // whatsapp | email | sms
+  purpose     String   @default("request") // request | reminder | thank_you | other
+  subject     String?
+  body        String
+  approval    String   @default("not_required") // whatsapp: pending | approved | rejected
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("communication_templates")
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  contactId     String
+  channel       String
+  lastMessageAt DateTime  @default(now())
+  isDemo        Boolean   @default(false)
+  messages      Message[]
+
+  @@unique([workspaceId, contactId, channel])
+  @@map("conversations")
+}
+
+model Message {
+  id             String        @id @default(cuid())
+  workspaceId    String
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  requestId      String?
+  channel        String
+  direction      String        @default("outbound")
+  subject        String?
+  body           String
+  status         String        @default("draft") // draft | queued | sent | delivered | opened | clicked | bounced | failed | manual
+  provider       String? // manual_whatsapp | resend | smtp | twilio | whatsapp_cloud
+  providerId     String?
+  error          String?
+  sentAt         DateTime?
+  isDemo         Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  @@index([workspaceId, channel, createdAt])
+  @@map("messages")
+}
+
+model Automation {
+  id          String           @id @default(cuid())
+  workspaceId String
+  name        String
+  trigger     String // contact_created | project_completed | contact_tagged | request_sent | link_clicked | feedback_submitted | review_verified | testimonial_submitted | follow_up_due | opted_out
+  triggerConfig Json           @default("{}")
+  active      Boolean          @default(false)
+  isDemo      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  steps       AutomationStep[]
+  runs        AutomationRun[]
+
+  @@map("automations")
+}
+
+model AutomationStep {
+  id           String     @id @default(cuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  position     Int
+  type         String // send_email | send_whatsapp | send_sms | wait | update_status | add_tag | create_task | assign | notify | update_campaign | stop | condition
+  config       Json       @default("{}")
+
+  @@index([automationId, position])
+  @@map("automation_steps")
+}
+
+model AutomationRun {
+  id           String     @id @default(cuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  workspaceId  String
+  contactId    String?
+  status       String     @default("running") // running | waiting | completed | stopped | failed
+  stepIndex    Int        @default(0)
+  resumeAt     DateTime?
+  log          Json       @default("[]")
+  error        String?
+  isTest       Boolean    @default(false)
+  isDemo       Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([status, resumeAt])
+  @@map("automation_runs")
+}
+
+/* ───────────── Integrations ───────────── */
+
+model IntegrationConfig {
+  id          String    @id @default(cuid())
+  workspaceId String
+  provider    String
+  status      String    @default("not_connected") // connected | not_connected | configuration_required | unsupported | error
+  config      Json      @default("{}") // non-secret settings
+  secretEnc   String? // AES-GCM encrypted credentials, server-only
+  lastSyncAt  DateTime?
+  lastTestAt  DateTime?
+  lastError   String?
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, provider])
+  @@map("integration_configs")
+}
+
+model Webhook {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  url         String
+  events      String[]
+  secretEnc   String
+  active      Boolean  @default(true)
+  lastStatus  Int?
+  createdAt   DateTime @default(now())
+
+  @@map("webhooks")
+}
+
+/* ───────────── AI search & brand intelligence ───────────── */
+
+model AiPrompt {
+  id           String          @id @default(cuid())
+  workspaceId  String
+  prompt       String
+  category     String?
+  market       String?
+  priority     Int             @default(3)
+  active       Boolean         @default(true)
+  isDemo       Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  measurements AiMeasurement[]
+
+  @@unique([workspaceId, prompt])
+  @@map("ai_prompts")
+}
+
+model AiMeasurement {
+  id                String       @id @default(cuid())
+  workspaceId       String
+  promptId          String
+  prompt            AiPrompt     @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  platform          String // chatgpt | google_ai_overviews | google_ai_mode | gemini | perplexity | copilot | other
+  method            String // manual_consumer_ui | api_model | import
+  model             String?
+  response          String?
+  brandMentioned    Boolean
+  mentionPosition   Int?
+  competitorsMentioned String[]
+  mentionContext    String?
+  sentiment         String?
+  location          String?
+  measuredAt        DateTime     @default(now())
+  isDemo            Boolean      @default(false)
+  citations         AiCitation[]
+
+  @@index([workspaceId, platform, measuredAt])
+  @@map("ai_measurements")
+}
+
+model AiCitation {
+  id            String        @id @default(cuid())
+  measurementId String
+  measurement   AiMeasurement @relation(fields: [measurementId], references: [id], onDelete: Cascade)
+  url           String
+  domain        String
+  title         String?
+  isOwned       Boolean       @default(false)
+
+  @@index([domain])
+  @@map("ai_citations")
+}
+
+model Competitor {
+  id           String                  @id @default(cuid())
+  workspaceId  String
+  name         String
+  website      String?
+  notes        String?
+  isDemo       Boolean                 @default(false)
+  createdAt    DateTime                @default(now())
+  measurements CompetitorMeasurement[]
+
+  @@map("competitors")
+}
+
+model CompetitorMeasurement {
+  id           String     @id @default(cuid())
+  competitorId String
+  competitor   Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  metric       String // reviews | avg_rating | listings | mentions | ai_mentions | referring_domains | case_studies
+  value        Decimal    @db.Decimal(12, 2)
+  source       String
+  measuredAt   DateTime   @default(now())
+  isDemo       Boolean    @default(false)
+
+  @@index([competitorId, metric, measuredAt])
+  @@map("competitor_measurements")
+}
+
+model BrandMention {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  sourceUrl    String
+  sourceName   String
+  excerpt      String?
+  mentionedAt  DateTime?
+  linked       Boolean  @default(false)
+  sentiment    String?
+  category     String? // editorial | news | directory | blog | industry | podcast | youtube | social | reddit | quora | partner | ai_citation
+  verification String   @default("unverified")
+  discovery    String   @default("manual")
+  opportunity  String   @default("none") // none | request_link | respond | amplify | done
+  isDemo       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@map("brand_mentions")
+}
+
+model Backlink {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  referringDomain String
+  sourceUrl     String
+  targetUrl     String
+  anchorText    String?
+  rel           String    @default("follow") // follow | nofollow | sponsored | ugc
+  firstSeenAt   DateTime?
+  lastVerifiedAt DateTime?
+  status        String    @default("unverified") // live | lost | unverified
+  authority     Int?
+  authoritySource String?
+  relevance     String?
+  contactPerson String?
+  outreach      String    @default("none")
+  isDemo        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  @@index([workspaceId, status])
+  @@map("backlinks")
+}
+
+model PrOpportunity {
+  id          String    @id @default(cuid())
+  workspaceId String
+  title       String
+  type        String    @default("digital_pr") // digital_pr | guest_article | partnership | podcast | award
+  outlet      String?
+  url         String?
+  contact     String?
+  status      String    @default("idea") // idea | pitched | in_progress | published | declined
+  dueAt       DateTime?
+  notes       String?
+  isDemo      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  @@map("pr_opportunities")
+}
+
+/* ───────────── Operations ───────────── */
+
+model Task {
+  id          String    @id @default(cuid())
+  workspaceId String
+  title       String
+  description String?
+  status      String    @default("open") // open | in_progress | done
+  priority    String    @default("normal")
+  assignee    String?
+  dueAt       DateTime?
+  relatedType String?
+  relatedId   String?
+  isDemo      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, status, dueAt])
+  @@map("tasks")
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  workspaceId String
+  type        String
+  title       String
+  periodStart DateTime
+  periodEnd   DateTime
+  data        Json
+  createdBy   String
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@map("reports")
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String?
+  type        String
+  title       String
+  body        String?
+  href        String?
+  readAt      DateTime?
+  isDemo      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  actor       String
+  action      String
+  entityType  String
+  entityId    String?
+  summary     String
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@map("activity_logs")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  userId      String?
+  action      String
+  target      String?
+  ip          String?
+  meta        Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@map("audit_logs")
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int
+  resetAt   DateTime
+
+  @@map("rate_limits")
+}

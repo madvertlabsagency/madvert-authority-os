@@ -1,0 +1,8 @@
+node_modules
+.next
+.env
+.env*.local
+src/generated
+storage
+*.tsbuildinfo
+next-env.d.ts
