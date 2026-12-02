@@ -5,9 +5,11 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
     <div className="mesh grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-[420px]">
         <div className="mb-8 text-center">
-          <span className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-grad text-lg font-black text-[#04101f] shadow-[0_10px_30px_-8px_rgba(0,180,255,0.8)]">M</span>
-          <p className="eyebrow">MADVERT LABS</p>
-          <h1 className="h-display mt-2 text-[1.7rem]"><span className="text-grad">Authority OS</span></h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-dark-descriptor.png" alt="MADVERT LABS, Digital Marketing & Growth Systems" className="mx-auto hidden w-[260px] dark:block" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-light-descriptor.png" alt="MADVERT LABS, Digital Marketing & Growth Systems" className="mx-auto block w-[260px] dark:hidden" />
+          <h1 className="h-display mt-6 text-[1.7rem]"><span className="text-grad">Authority OS</span></h1>
           <p className="mt-1 text-[0.85rem] text-muted">Build Trust. Expand Visibility. Own Your Authority.</p>
         </div>
         <div className="grad-border p-6 sm:p-7">

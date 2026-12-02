@@ -150,9 +150,9 @@ export function Portal(p: PortalProps) {
       ) : null}
       <main className="relative mx-auto w-full max-w-[720px] px-4 py-10 sm:py-14">
         <motion.header {...fade()} className="mb-8 text-center">
-          {p.logoUrl ? (
+          {p.logoUrl || p.brand.toUpperCase() === "MADVERT LABS" ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.logoUrl} alt={p.brand} className="mx-auto mb-5 h-12 w-auto" />
+            <img src={p.logoUrl ?? (t.dark ? "/brand/logo-dark-descriptor.png" : "/brand/logo-light-descriptor.png")} alt={p.brand} className="mx-auto mb-6 h-auto w-[230px] max-w-[70%]" />
           ) : (
             <div className="mx-auto mb-5 inline-flex items-center gap-2.5">
               <span className="grid h-11 w-11 place-items-center rounded-2xl text-lg font-black text-[#04101f]" style={{ background: grad }}>

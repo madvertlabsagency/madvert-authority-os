@@ -130,3 +130,13 @@ export const INTEGRATIONS = [
   { key: "zapier", name: "Zapier", group: "Automation", desc: "Send events to Zaps.", fields: [], secrets: ["webhook_url"], doc: "Use a Catch Hook URL." },
   { key: "n8n", name: "n8n", group: "Automation", desc: "Send events to n8n workflows.", fields: [], secrets: ["webhook_url"], doc: "Use a Webhook node production URL." },
 ] as const;
+
+export const PAGE_TEMPLATES = ["premium_gradient", "minimal_corporate", "modern_dark", "elegant_light", "customer_testimonial", "multi_platform"] as const;
+export const TEMPLATE_INFO: Record<(typeof PAGE_TEMPLATES)[number], { name: string; desc: string }> = {
+  premium_gradient: { name: "Premium Gradient", desc: "Dark, animated brand glow" },
+  minimal_corporate: { name: "Minimal Corporate", desc: "Clean white, business-first" },
+  modern_dark: { name: "Modern Dark", desc: "Solid dark surfaces" },
+  elegant_light: { name: "Elegant Light", desc: "Warm, soft and rounded" },
+  customer_testimonial: { name: "Customer Testimonial", desc: "Testimonial collection first" },
+  multi_platform: { name: "Multi-Platform Review", desc: "Review destinations first" },
+};

@@ -14,9 +14,9 @@ const nextConfig: NextConfig = {
       { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
     ];
     return [
-      { source: "/((?!w/|api/public/widget).*)", headers: [...base, { key: "X-Frame-Options", value: "SAMEORIGIN" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
-      // Public widgets are embeddable on any site
-      { source: "/w/:path*", headers: [...base, { key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      { source: "/((?!w/).*)", headers: [...base, { key: "X-Frame-Options", value: "SAMEORIGIN" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      // Public widgets are embeddable on any site (frame-ancestors set by the route itself)
+      { source: "/w/:path*", headers: base },
     ];
   },
 };

@@ -106,6 +106,13 @@ const CREATE_DEFAULTS: Record<string, Record<string, unknown>> = { segment: { fi
 
 export async function createRecord(r: Resource, ctx: Ctx, input: Record<string, unknown>) {
   const data = coerce(r, input);
+  if (r.model === "contact") {
+    const or = [data.email ? { email: data.email } : null, data.phone ? { phone: data.phone } : null, data.whatsapp ? { whatsapp: data.whatsapp } : null].filter(Boolean);
+    if (or.length) {
+      const dup = await db.contact.findFirst({ where: { workspaceId: ctx.workspace.id, deletedAt: null, OR: or as object[] } });
+      if (dup) throw new Error(`Possible duplicate: ${dup.firstName} ${dup.lastName ?? ""} already has this email or phone.`);
+    }
+  }
   return delegate(r).create({ data: { ...CREATE_DEFAULTS[r.model], ...data, workspaceId: ctx.workspace.id } });
 }
 

@@ -86,16 +86,24 @@ export function Shell({ children, user, workspace, workspaces, unread, role }: P
   );
 
   const brand = (
-    <Link href="/" className={`flex items-center gap-2.5 px-4 py-4 ${collapsed ? "justify-center px-2" : ""}`}>
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-grad text-[0.8rem] font-black text-[#04101f] shadow-[0_6px_18px_-6px_rgba(0,180,255,0.8)]">M</span>
-      {!collapsed ? (
-        <span className="leading-tight">
-          <span className="h-display block text-[0.95rem] text-fg">Authority OS</span>
-          <span className="block text-[0.68rem] text-faint">MADVERT LABS</span>
-        </span>
-      ) : null}
+    <Link href="/" className={`block px-4 pt-5 pb-3 ${collapsed ? "px-2" : ""}`} aria-label="MADVERT LABS Authority OS home">
+      {collapsed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src="/brand/icon-64.png" alt="MADVERT LABS" className="mx-auto h-9 w-9 rounded-lg" />
+      ) : (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-dark.png" alt="MADVERT LABS" className="hidden h-auto w-[150px] dark:block" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-light.png" alt="MADVERT LABS" className="block h-auto w-[150px] dark:hidden" />
+          <span className="mt-2 flex items-center gap-1.5 text-[0.68rem] font-semibold tracking-[0.18em] text-faint uppercase">
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan" /> Authority OS
+          </span>
+        </>
+      )}
     </Link>
   );
+
 
   return (
     <div className="mesh flex min-h-dvh">
