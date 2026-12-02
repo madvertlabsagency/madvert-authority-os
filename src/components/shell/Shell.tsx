@@ -26,22 +26,21 @@ function Icon({ name, className = "h-4 w-4" }: { name: string; className?: strin
   return <C className={className} strokeWidth={1.75} />;
 }
 
-export function Shell({ children, user, workspace, workspaces, unread, role }: Props) {
+export function Shell({ children, user, workspace, workspaces, unread, role, initialTheme, initialCollapsed }: Props & { initialTheme: "dark" | "light"; initialCollapsed: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const toast = useToast();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [mobile, setMobile] = useState(false);
   const [palette, setPalette] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    // Close the mobile drawer when the route changes (state adjusted during render, no effect needed).
+    setLastPath(pathname);
+    setMobile(false);
+  }
 
-  useEffect(() => {
-    setTheme((document.documentElement.dataset.theme as "dark" | "light") ?? "dark");
-    try {
-      setCollapsed(localStorage.getItem("mao-collapsed") === "1");
-    } catch {}
-  }, []);
-  useEffect(() => setMobile(false), [pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -115,7 +114,7 @@ export function Shell({ children, user, workspace, workspaces, unread, role }: P
           onClick={() => {
             setCollapsed(!collapsed);
             try {
-              localStorage.setItem("mao-collapsed", collapsed ? "0" : "1");
+              document.cookie = `mao-collapsed=${collapsed ? "0" : "1"}; path=/; max-age=31536000; samesite=lax`;
             } catch {}
           }}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -142,7 +141,7 @@ export function Shell({ children, user, workspace, workspaces, unread, role }: P
           </button>
           <select
             aria-label="Workspace"
-            className="input !w-auto max-w-[170px] !py-1.5 text-[0.82rem] font-semibold"
+            className="input !w-auto min-w-0 max-w-[118px] !py-1.5 text-[0.82rem] font-semibold sm:max-w-[170px]"
             value={workspace.id}
             onChange={async (e) => {
               await switchWorkspace(e.target.value);
@@ -162,7 +161,7 @@ export function Shell({ children, user, workspace, workspaces, unread, role }: P
           <button className="btn-ghost btn-sm md:hidden" onClick={() => setPalette(true)} aria-label="Search">
             <Icons.Search className="h-4 w-4" />
           </button>
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
             {["owner", "super_admin", "manager"].includes(role) ? (
               <button
                 className={`chip cursor-pointer ${workspace.demoMode ? "border-violet/40 bg-violet/15 text-[#b3a5ff]" : "border-line-strong bg-elev text-muted"}`}
@@ -173,7 +172,7 @@ export function Shell({ children, user, workspace, workspaces, unread, role }: P
                   router.refresh();
                 }}
               >
-                <Icons.FlaskConical className="h-3 w-3" /> Demo {workspace.demoMode ? "on" : "off"}
+                <Icons.FlaskConical className="h-3 w-3" /> <span className="hidden sm:inline">Demo {workspace.demoMode ? "on" : "off"}</span><span className="sr-only sm:hidden">Demo {workspace.demoMode ? "on" : "off"}</span>
               </button>
             ) : null}
             {workspace.testMode ? (
@@ -185,7 +184,7 @@ export function Shell({ children, user, workspace, workspaces, unread, role }: P
               <Icons.Bell className="h-4 w-4" />
               {unread ? <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-cyan" /> : null}
             </Link>
-            <button className="btn-ghost btn-sm" onClick={toggleTheme} aria-label="Toggle theme">
+            <button className="btn-ghost btn-sm hidden sm:inline-flex" onClick={toggleTheme} aria-label="Toggle theme">
               {theme === "dark" ? <Icons.Sun className="h-4 w-4" /> : <Icons.Moon className="h-4 w-4" />}
             </button>
             <details className="relative">
@@ -198,6 +197,9 @@ export function Shell({ children, user, workspace, workspaces, unread, role }: P
                 <Link href="/settings" className="block rounded-md px-2 py-1.5 hover:bg-elev">
                   Settings
                 </Link>
+                <button type="button" onClick={toggleTheme} className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-elev sm:hidden">
+                  {theme === "dark" ? "Light theme" : "Dark theme"}
+                </button>
                 <form action={logout}>
                   <button className="w-full rounded-md px-2 py-1.5 text-left text-red hover:bg-elev">Sign out</button>
                 </form>
@@ -221,14 +223,11 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   const [records, setRecords] = useState<{ href: string; label: string; group: string }[]>([]);
   const items = useMemo(() => {
     const nav = ALL_NAV.filter((n) => !q || `${n.label} ${n.keywords ?? ""} ${n.group}`.toLowerCase().includes(q.toLowerCase())).map((n) => ({ href: n.href, label: n.label, group: n.group }));
-    return [...nav.slice(0, q ? 8 : 12), ...records];
+    return [...nav.slice(0, q ? 8 : 12), ...(q.trim().length < 2 ? [] : records)];
   }, [q, records]);
 
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setRecords([]);
-      return;
-    }
+    if (q.trim().length < 2) return;
     const ctl = new AbortController();
     const t = setTimeout(async () => {
       try {

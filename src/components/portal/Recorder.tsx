@@ -62,7 +62,7 @@ export function Recorder({ kind, onReady, theme }: { kind: "video" | "audio"; on
     }
   };
   const stop = () => {
-    rec.current?.state === "recording" && rec.current.stop();
+    if (rec.current?.state === "recording") rec.current.stop();
     if (timer.current) clearInterval(timer.current);
   };
   const retry = () => {

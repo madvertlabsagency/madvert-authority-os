@@ -26,12 +26,15 @@ export function RequestComposer({ open, onClose, contact, templates, pages }: { 
     const t = setTimeout(() => listContactsForPicker(q).then(setOptions), 200);
     return () => clearTimeout(t);
   }, [q, open, picked]);
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    // Reset the composer each time it opens (adjusted during render rather than in an effect).
+    setWasOpen(open);
     if (open) {
       setPrep(null);
       setPicked(contact ? { id: contact.id, name: contact.name } : null);
     }
-  }, [open, contact]);
+  }
 
   const prepare = () =>
     start(async () => {

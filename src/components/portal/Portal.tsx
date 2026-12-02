@@ -66,6 +66,8 @@ export function Portal(p: PortalProps) {
   useEffect(() => {
     try {
       const d = localStorage.getItem(draftKey);
+      // localStorage only exists in the browser, so the saved draft is restored after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (d) setText(d);
     } catch {}
     if (!p.preview) post("/api/public/event", { ...ident, type: "portal_visit" }).catch(() => {});

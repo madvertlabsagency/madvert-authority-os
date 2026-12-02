@@ -25,10 +25,7 @@ export function CampaignWizard({ pages, templates, segments, destinations }: { p
     return () => clearTimeout(t);
   }, [q]);
   const tpls = templates.filter((t) => t.channel === v.channel);
-  useEffect(() => {
-    if (!tpls.some((t) => t.id === v.templateId)) setV((s) => ({ ...s, templateId: tpls[0]?.id ?? "" }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v.channel]);
+  if (!tpls.some((t) => t.id === v.templateId) && (tpls[0]?.id ?? "") !== v.templateId) setV((s) => ({ ...s, templateId: tpls[0]?.id ?? "" }));
   const canNext = [v.name.trim().length >= 2, selected.size > 0 || !!v.segmentId, !!v.templateId && !!v.pageId, true, true][step];
   const submit = () =>
     start(async () => {
