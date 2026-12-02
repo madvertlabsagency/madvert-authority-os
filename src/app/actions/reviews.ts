@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requirePermission } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { activity } from "@/lib/server/log";
+import { fireTrigger } from "@/lib/server/automation";
 
 const err = (e: unknown) => ({ error: e instanceof Error ? e.message : "Something went wrong." });
 
@@ -39,6 +40,7 @@ export async function setReviewFields(reviewId: string, data: { flagged?: boolea
       const r = await db.review.findUnique({ where: { id: reviewId } });
       if (r?.contactId) {
         await db.contact.update({ where: { id: r.contactId }, data: { reviewStatus: "verified" } });
+        await fireTrigger(ctx.workspace.id, "review_verified", r.contactId).catch(() => {});
         await db.reviewRequest.updateMany({ where: { contactId: r.contactId, workspaceId: ctx.workspace.id, stage: { notIn: ["opted_out"] } }, data: { stage: "verified", completedAt: new Date() } });
       }
     }

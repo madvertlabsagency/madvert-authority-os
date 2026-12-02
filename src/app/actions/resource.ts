@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/server/auth";
 import { activity } from "@/lib/server/log";
 import { createRecord, deleteRecords, getResource, updateRecord } from "@/lib/server/resource-engine";
+import { fireTrigger } from "@/lib/server/automation";
+import { db } from "@/lib/server/db";
 
 type Result = { ok?: boolean; id?: string; error?: string; created?: number; failed?: { row: number; error: string }[] };
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -13,7 +15,16 @@ export async function saveRecord(resource: string, id: string | null, input: Rec
   try {
     const r = getResource(resource);
     const ctx = await requirePermission(r.perm);
+    const before = id && r.model === "contact" ? await db.contact.findUnique({ where: { id } }) : null;
     const rec = id ? await updateRecord(r, ctx, id, input) : await createRecord(r, ctx, input);
+    if (r.model === "contact") {
+      const cid = String(rec.id);
+      if (!id) await fireTrigger(ctx.workspace.id, "contact_created", cid).catch(() => {});
+      if (rec.projectCompletedAt && !before?.projectCompletedAt) await fireTrigger(ctx.workspace.id, "project_completed", cid).catch(() => {});
+      const newTags = ((rec.tags as string[]) ?? []).filter((t) => !(before?.tags ?? []).includes(t));
+      for (const tag of newTags) await fireTrigger(ctx.workspace.id, "contact_tagged", cid, { tag }).catch(() => {});
+      if (rec.optedOut && !before?.optedOut) await fireTrigger(ctx.workspace.id, "opted_out", cid).catch(() => {});
+    }
     await activity(ctx.workspace.id, ctx.user.name, id ? "updated" : "created", r.singular, String(rec.id), `${id ? "Updated" : "Created"} ${r.singular}`);
     revalidatePath("/", "layout");
     return { ok: true, id: String(rec.id) };
