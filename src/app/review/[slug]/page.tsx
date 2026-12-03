@@ -6,7 +6,7 @@ import { db } from "@/lib/server/db";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Share your experience", robots: { index: false, follow: false } };
 
-/** Public, non-personal review page: authority.madvertlabs.com/review/<slug>. Add ?preview=1 to view as admin without tracking. */
+/** Public, non-personal review page: reputation.madvertlabs.com/review/<slug>. Add ?preview=1 to view as admin without tracking. */
 export default async function PublicReviewPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> }) {
   const { slug } = await params;
   const preview = (await searchParams).preview === "1";

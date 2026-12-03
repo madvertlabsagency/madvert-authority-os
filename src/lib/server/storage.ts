@@ -2,11 +2,16 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { head, put } from "@vercel/blob";
 
 /**
- * File storage. Uses Supabase Storage when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set
- * (private bucket, server-side access only); otherwise a local ./storage folder for development.
+ * File storage, in order of preference:
+ * 1. Supabase Storage when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set (private bucket).
+ * 2. Vercel Blob when BLOB_READ_WRITE_TOKEN is set (added automatically when a Blob store is connected).
+ *    Blob URLs are random and never sent to browsers; files are streamed through /api/files only.
+ * 3. A local ./storage folder for development.
  */
+const blob = () => !!process.env.BLOB_READ_WRITE_TOKEN;
 const sb = () => (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? { url: process.env.SUPABASE_URL.replace(/\/$/, ""), key: process.env.SUPABASE_SERVICE_ROLE_KEY, bucket: process.env.SUPABASE_BUCKET || "authority-files" } : null);
 
 export const ALLOWED_MIME: Record<string, { ext: string; max: number }> = {
@@ -39,6 +44,9 @@ export async function putFile(workspaceId: string, folder: string, data: Buffer,
   if (s) {
     const res = await fetch(`${s.url}/storage/v1/object/${s.bucket}/${key}`, { method: "POST", headers: { Authorization: `Bearer ${s.key}`, "Content-Type": c.mime, "x-upsert": "false" }, body: new Uint8Array(data) });
     if (!res.ok) throw new Error(`Storage upload failed (${res.status})`);
+  } else if (blob()) {
+    const r = await put(key, data, { access: "public", contentType: c.mime, addRandomSuffix: true });
+    return { key: r.pathname, mime: c.mime, size: data.length };
   } else {
     const p = path.join(process.cwd(), "storage", key);
     await mkdir(path.dirname(p), { recursive: true });
@@ -53,6 +61,15 @@ export async function getFile(key: string): Promise<Buffer | null> {
   if (s) {
     const res = await fetch(`${s.url}/storage/v1/object/${s.bucket}/${key}`, { headers: { Authorization: `Bearer ${s.key}` } });
     return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+  }
+  if (blob()) {
+    try {
+      const meta = await head(key);
+      const res = await fetch(meta.url);
+      return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+    } catch {
+      return null;
+    }
   }
   try {
     return await readFile(path.join(process.cwd(), "storage", key));

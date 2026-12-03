@@ -1,7 +1,7 @@
 # MADVERT Authority OS
 
 Reputation management and AI brand intelligence platform for MADVERT LABS.
-Planned address: `https://authority.madvertlabs.com`. Public review page: `/review/madvert-labs`; personal links: `/r/[token]`.
+Planned address: `https://reputation.madvertlabs.com`. Public review page: `/review/madvert-labs`; personal links: `/r/[token]`.
 
 ## What it does
 
