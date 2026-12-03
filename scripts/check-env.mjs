@@ -1,7 +1,9 @@
 // Fails the Vercel build early with a clear list of missing settings.
 const required = ["DATABASE_URL", "SESSION_SECRET", "ENCRYPTION_KEY", "APP_URL"];
 const missing = required.filter((k) => !process.env[k]);
-if (process.env.ENCRYPTION_KEY && !/^[0-9a-fA-F]{64}$/.test(process.env.ENCRYPTION_KEY)) missing.push("ENCRYPTION_KEY (must be exactly 64 hex characters)");
+// The app derives its AES key with SHA-256, so any secret of 32+ characters works.
+if (process.env.ENCRYPTION_KEY && process.env.ENCRYPTION_KEY.trim().length < 32) missing.push("ENCRYPTION_KEY (must be at least 32 characters)");
+if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length < 32) missing.push("SESSION_SECRET (must be at least 32 characters)");
 if (missing.length) {
   console.error("\n=== MADVERT Authority OS: missing environment variables ===");
   for (const m of missing) console.error(`  - ${m}`);
