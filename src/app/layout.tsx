@@ -8,10 +8,10 @@ export const metadata: Metadata = {
   description: "Reputation Management & AI Brand Intelligence by MADVERT LABS. Build Trust. Expand Visibility. Own Your Authority.",
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { themeColor: "#080d18", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#f5f8ff", width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = (await cookies()).get("mao-theme")?.value === "light" ? "light" : "dark";
+  const theme = (await cookies()).get("mao-theme")?.value === "dark" ? "dark" : "light";
   return (
     <html lang="en" data-theme={theme} suppressHydrationWarning>
       <body>

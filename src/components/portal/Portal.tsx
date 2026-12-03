@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { ArrowUpRight, Check, Copy, Mic, PenLine, Star, Video } from "lucide-react";
 import { CONSENT_SCOPES, TESTIMONIAL_PROMPTS } from "@/lib/defaults";
 import { PLATFORM } from "@/lib/platforms";
@@ -30,14 +30,16 @@ export type PortalProps = {
 };
 
 type Theme = { page: string; card: string; muted: string; input: string; btn: string; primary: string; soft: string; dark: boolean };
+/** Every customer-facing template is light. Premium Gradient is the MADVERT default. */
+const premium: Theme = { dark: false, page: "bg-[#f5f8ff] text-[#0a1330]", card: "bg-white/85 border border-[#e3eafb] backdrop-blur-xl shadow-[0_24px_60px_-34px_rgba(16,60,160,0.35)]", muted: "text-[#56627e]", input: "bg-white border border-[#d7e0f3] text-[#0a1330] placeholder:text-[#9aa6bf] focus:border-[#0a8fff] focus:ring-4 focus:ring-[#0a8fff]/15 transition", btn: "inline-flex items-center justify-center gap-2 rounded-xl border border-[#d7e0f3] bg-white px-4 py-2.5 text-[0.88rem] font-semibold text-[#0a1330] shadow-sm transition hover:-translate-y-0.5 hover:border-[#0a8fff]/50 hover:text-[#0a8fff]", primary: "portal-primary inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[0.95rem] font-bold text-white shadow-[0_14px_30px_-12px_rgba(10,120,255,0.7)] transition hover:-translate-y-0.5 disabled:opacity-50", soft: "bg-[#f4f7fe] border border-[#e3eafb]" };
 const THEMES: Record<string, Theme> = {
-  premium_gradient: { dark: true, page: "bg-[#060a14] text-white", card: "bg-white/[0.06] border border-white/12 backdrop-blur-xl", muted: "text-slate-300", input: "bg-white/[0.07] border border-white/15 text-white placeholder:text-slate-400", btn: "inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-[0.88rem] font-semibold hover:bg-white/15", primary: "inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[0.95rem] font-bold text-[#04101f]", soft: "bg-white/[0.05] border border-white/10" },
-  modern_dark: { dark: true, page: "bg-[#0b0f17] text-white", card: "bg-[#121826] border border-white/8", muted: "text-slate-400", input: "bg-[#0b0f17] border border-white/12 text-white placeholder:text-slate-500", btn: "inline-flex items-center justify-center gap-2 rounded-lg border border-white/12 bg-[#1a2133] px-4 py-2.5 text-[0.88rem] font-semibold hover:border-white/25", primary: "inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-[0.95rem] font-bold text-[#04101f]", soft: "bg-[#0e1420] border border-white/8" },
+  premium_gradient: premium,
+  customer_testimonial: premium,
+  multi_platform: premium,
+  modern_dark: { ...premium, page: "bg-[#eef3fc] text-[#0a1330]", card: "bg-white/70 border border-white backdrop-blur-2xl shadow-[0_24px_60px_-34px_rgba(16,60,160,0.4)]" },
   minimal_corporate: { dark: false, page: "bg-[#f6f8fb] text-slate-900", card: "bg-white border border-slate-200 shadow-sm", muted: "text-slate-500", input: "bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400", btn: "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[0.88rem] font-semibold hover:border-slate-400", primary: "inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-[0.95rem] font-bold text-white", soft: "bg-slate-50 border border-slate-200" },
   elegant_light: { dark: false, page: "bg-[#fbf9f6] text-[#1d1a16]", card: "bg-white border border-[#ece6dc] shadow-[0_10px_40px_-20px_rgba(80,60,20,0.25)]", muted: "text-[#6f675c]", input: "bg-[#fffdf9] border border-[#e3dccf] text-[#1d1a16] placeholder:text-[#a39a8b]", btn: "inline-flex items-center justify-center gap-2 rounded-full border border-[#e3dccf] bg-white px-4 py-2.5 text-[0.88rem] font-semibold hover:border-[#c9bfae]", primary: "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[0.95rem] font-bold text-white", soft: "bg-[#f7f3ec] border border-[#ece6dc]" },
 };
-THEMES.customer_testimonial = THEMES.premium_gradient;
-THEMES.multi_platform = THEMES.modern_dark;
 
 async function post(path: string, body: unknown) {
   const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -125,7 +127,7 @@ export function Portal(p: PortalProps) {
         {p.platforms.map((pl) => (
           <li key={pl.id}>
             <button type="button" onClick={() => open(pl)} className={`group flex w-full items-center gap-3 rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${t.soft}`}>
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[0.9rem] font-black text-white" style={{ background: PLATFORM[pl.platform]?.color ?? p.brandColor }} aria-hidden>
+              <span className="icon3d h-11 w-11 text-[1rem] font-black" style={{ "--i1": "#ffffff66", "--i2": PLATFORM[pl.platform]?.color ?? p.brandColor, "--i3": PLATFORM[pl.platform]?.color ?? p.brandColor, background: `linear-gradient(145deg, color-mix(in srgb, ${PLATFORM[pl.platform]?.color ?? p.brandColor} 65%, white), ${PLATFORM[pl.platform]?.color ?? p.brandColor})` } as CSSProperties} aria-hidden>
                 {(PLATFORM[pl.platform]?.label ?? pl.label).slice(0, 1)}
               </span>
               <span className="flex-1">
@@ -143,11 +145,12 @@ export function Portal(p: PortalProps) {
 
   return (
     <div className={`relative min-h-dvh overflow-hidden ${t.page}`}>
-      {t.dark ? (
-        <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full opacity-35 blur-3xl" style={{ background: p.brandColor }} />
-          <div className="absolute top-20 -right-40 h-[480px] w-[480px] rounded-full opacity-30 blur-3xl" style={{ background: p.accentColor }} />
-          <div className="absolute bottom-[-200px] left-1/3 h-[420px] w-[420px] rounded-full bg-cyan-400 opacity-10 blur-3xl" />
+      {t === premium || p.template === "modern_dark" ? (
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="portal-orb absolute -top-40 -left-32 h-[440px] w-[440px] rounded-full opacity-30 blur-3xl sm:h-[560px] sm:w-[560px]" style={{ background: p.brandColor }} />
+          <div className="portal-orb absolute top-24 -right-40 h-[400px] w-[400px] rounded-full opacity-25 blur-3xl [animation-delay:-6s] sm:h-[500px] sm:w-[500px]" style={{ background: p.accentColor }} />
+          <div className="portal-orb absolute bottom-[-180px] left-1/4 h-[380px] w-[380px] rounded-full bg-cyan-300 opacity-25 blur-3xl [animation-delay:-11s]" />
+          <div className="absolute inset-0 [background-image:linear-gradient(rgba(30,58,120,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(30,58,120,0.06)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:radial-gradient(ellipse_70%_50%_at_50%_0%,#000_30%,transparent_75%)]" />
         </div>
       ) : null}
       <main className="relative mx-auto w-full max-w-[720px] px-4 py-10 sm:py-14">
@@ -165,11 +168,7 @@ export function Portal(p: PortalProps) {
           )}
           {p.firstName ? <p className={`mb-2 text-[0.95rem] ${t.muted}`}>Hi {p.firstName},</p> : null}
           <h1 className="text-[2rem] leading-tight font-extrabold tracking-tight sm:text-[2.6rem]">
-            {t.dark ? (
-              <span style={{ background: grad, WebkitBackgroundClip: "text", color: "transparent" }}>{p.headline}</span>
-            ) : (
-              p.headline
-            )}
+            {t === premium || p.template === "modern_dark" ? <span className="text-grad-anim">{p.headline}</span> : p.headline}
           </h1>
           <p className={`mx-auto mt-3 max-w-[560px] text-[1rem] ${t.muted}`}>
             {p.subtext}
@@ -194,7 +193,7 @@ export function Portal(p: PortalProps) {
                       <div className="flex gap-1.5">
                         {[1, 2, 3, 4, 5].map((n) => (
                           <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => setRating(rating === n ? null : n)} className="rounded-lg p-1 transition hover:scale-110">
-                            <Star className={`h-8 w-8 ${rating && n <= rating ? "fill-amber-400 text-amber-400" : t.dark ? "text-white/25" : "text-slate-300"}`} />
+                            <Star className={`h-9 w-9 transition ${rating && n <= rating ? "fill-amber-400 text-amber-400 drop-shadow-[0_4px_8px_rgba(245,165,36,0.5)]" : t.dark ? "text-white/25" : "text-slate-300"}`} />
                           </button>
                         ))}
                       </div>
@@ -217,9 +216,9 @@ export function Portal(p: PortalProps) {
                 </>
               ) : (
                 <div className="py-2 text-center">
-                  <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full text-[#04101f]" style={{ background: grad }}>
-                    <Check className="h-6 w-6" />
-                  </span>
+                  <motion.span initial={reduce ? false : { scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className="icon3d mx-auto mb-3 h-16 w-16" style={{ "--i1": "#7cf0c4", "--i2": "#10b47f", "--i3": "#0a8fff" } as CSSProperties}>
+                    <Check className="h-8 w-8" />
+                  </motion.span>
                   <h2 className="text-[1.15rem] font-bold">{p.thankYou}</h2>
                   <p className={`mt-1 text-[0.88rem] ${t.muted}`}>If you would like to, you can also share your experience publicly below.</p>
                 </div>
@@ -237,17 +236,17 @@ export function Portal(p: PortalProps) {
               <p className={`mb-4 text-[0.86rem] ${t.muted}`}>Optional. A written note, a short video or a voice message. You choose where we may use it.</p>
               <div className="mb-4 flex flex-wrap gap-2">
                 {p.allowWritten ? (
-                  <button type="button" className={`${t.btn} ${tab === "written" ? "ring-2 ring-cyan-400/60" : ""}`} onClick={() => setTab("written")}>
+                  <button type="button" className={`${t.btn} ${tab === "written" ? "ring-2 ring-[#0a8fff]/50" : ""}`} onClick={() => setTab("written")}>
                     <PenLine className="h-4 w-4" /> Written
                   </button>
                 ) : null}
                 {p.allowVideo ? (
-                  <button type="button" className={`${t.btn} ${tab === "video" ? "ring-2 ring-cyan-400/60" : ""}`} onClick={() => setTab("video")}>
+                  <button type="button" className={`${t.btn} ${tab === "video" ? "ring-2 ring-[#0a8fff]/50" : ""}`} onClick={() => setTab("video")}>
                     <Video className="h-4 w-4" /> Video
                   </button>
                 ) : null}
                 {p.allowAudio ? (
-                  <button type="button" className={`${t.btn} ${tab === "audio" ? "ring-2 ring-cyan-400/60" : ""}`} onClick={() => setTab("audio")}>
+                  <button type="button" className={`${t.btn} ${tab === "audio" ? "ring-2 ring-[#0a8fff]/50" : ""}`} onClick={() => setTab("audio")}>
                     <Mic className="h-4 w-4" /> Audio
                   </button>
                 ) : null}

@@ -1,8 +1,9 @@
 "use client";
 
+import { useId } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-const C = { blue: "#00B4FF", cyan: "#00E5FF", violet: "#795CFF", green: "#22C997", amber: "#F5B942", red: "#F06575", grid: "rgba(148,163,184,0.12)", axis: "#64748b" };
+const C = { blue: "#0A8FFF", cyan: "#00C6E0", violet: "#6D4DFF", green: "#22C997", amber: "#F5B942", red: "#F06575", grid: "rgba(148,163,184,0.12)", axis: "#64748b" };
 export const SERIES = [C.blue, C.violet, C.cyan, C.green, C.amber, C.red, "#5b8cff", "#ff8bd0"];
 
 const tip = {
@@ -38,10 +39,19 @@ export function TrendChart({ data, x, y, y2, height = 240, label = "Reviews", la
 }
 
 export function BarsChart({ data, x, y, height = 220, horizontal, color = C.blue, label = "Count" }: { data: Record<string, unknown>[]; x: string; y: string; height?: number; horizontal?: boolean; color?: string; label?: string }) {
+  const gid = `bar${useId().replace(/:/g, "")}`;
+  const brand = color === C.blue;
   return (
     <div style={{ height }} role="img" aria-label={`${label} bar chart`}>
       <ResponsiveContainer>
         <BarChart data={data} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 6, right: 12, left: horizontal ? 10 : -18, bottom: 0 }}>
+          <defs>
+            <linearGradient id={gid} x1="0" y1={horizontal ? "0" : "1"} x2={horizontal ? "1" : "0"} y2="0">
+              <stop offset="0%" stopColor={brand ? "#0A8FFF" : color} />
+              <stop offset="60%" stopColor={brand ? "#00C6FF" : color} stopOpacity={brand ? 1 : 0.85} />
+              <stop offset="100%" stopColor={brand ? "#6D4DFF" : color} stopOpacity={brand ? 1 : 0.7} />
+            </linearGradient>
+          </defs>
           <CartesianGrid stroke={C.grid} horizontal={!horizontal} vertical={!!horizontal} />
           {horizontal ? (
             <>
@@ -57,7 +67,7 @@ export function BarsChart({ data, x, y, height = 220, horizontal, color = C.blue
           <Tooltip {...tip} />
           <Bar dataKey={y} name={label} radius={horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0]} maxBarSize={34}>
             {data.map((_, i) => (
-              <Cell key={i} fill={Array.isArray(color) ? color[i % color.length] : color} />
+              <Cell key={i} fill={`url(#${gid})`} />
             ))}
           </Bar>
         </BarChart>

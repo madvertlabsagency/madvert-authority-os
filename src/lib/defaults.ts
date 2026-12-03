@@ -133,9 +133,9 @@ export const INTEGRATIONS = [
 
 export const PAGE_TEMPLATES = ["premium_gradient", "minimal_corporate", "modern_dark", "elegant_light", "customer_testimonial", "multi_platform"] as const;
 export const TEMPLATE_INFO: Record<(typeof PAGE_TEMPLATES)[number], { name: string; desc: string }> = {
-  premium_gradient: { name: "Premium Gradient", desc: "Dark, animated brand glow" },
+  premium_gradient: { name: "Premium Gradient", desc: "Light, animated brand glow" },
   minimal_corporate: { name: "Minimal Corporate", desc: "Clean white, business-first" },
-  modern_dark: { name: "Modern Dark", desc: "Solid dark surfaces" },
+  modern_dark: { name: "Modern Glass", desc: "Frosted light glass" },
   elegant_light: { name: "Elegant Light", desc: "Warm, soft and rounded" },
   customer_testimonial: { name: "Customer Testimonial", desc: "Testimonial collection first" },
   multi_platform: { name: "Multi-Platform Review", desc: "Review destinations first" },

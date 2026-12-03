@@ -1,14 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Star } from "lucide-react";
+import { PageIcon } from "./shell/PageIcon";
+import { Icon3D, type IconTone } from "./Icon3D";
 
-export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?: string; title: string; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ eyebrow, title, description, actions, icon, tone = "brand" }: { eyebrow?: string; title: string; description?: ReactNode; actions?: ReactNode; icon?: ReactNode; tone?: IconTone }) {
   return (
     <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {eyebrow ? <p className="eyebrow mb-1.5">{eyebrow}</p> : null}
-        <h1 className="h-display text-[1.65rem] leading-tight text-fg sm:text-[1.9rem]">{title}</h1>
-        {description ? <div className="mt-1.5 max-w-3xl text-[0.9rem] text-muted">{description}</div> : null}
+      <div className="flex min-w-0 items-start gap-3.5">
+        {icon ? <Icon3D tone={tone} size={46} className="float mt-1 hidden sm:grid">{icon}</Icon3D> : <PageIcon />}
+        <div className="min-w-0">
+          {eyebrow ? <p className="eyebrow mb-1.5">{eyebrow}</p> : null}
+          <h1 className="h-display text-[1.55rem] leading-tight break-words text-fg sm:text-[1.9rem]">{title}</h1>
+          <span aria-hidden className="mt-2 block h-[3px] w-14 rounded-full bg-grad" />
+          {description ? <div className="mt-2 max-w-3xl text-[0.9rem] text-muted">{description}</div> : null}
+        </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -68,7 +74,7 @@ export function Stars({ value, size = 14 }: { value?: number | string | null; si
 export function Empty({ title, description, action, icon }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong bg-card/40 px-6 py-14 text-center">
-      <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-line bg-elev text-blue">{icon ?? <Star className="h-6 w-6" />}</div>
+      <Icon3D size={60} className="float mb-4">{icon ?? <Star className="h-7 w-7" />}</Icon3D>
       <p className="h-display text-[1.05rem] text-fg">{title}</p>
       {description ? <p className="mt-1 max-w-md text-[0.88rem] text-muted">{description}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}

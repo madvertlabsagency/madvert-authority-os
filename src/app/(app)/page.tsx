@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, BadgeCheck, CalendarClock, Link2, ListChecks, Megaphone, MessageSquareWarning, Quote, Send, Sparkles, Star } from "lucide-react";
 import { BarsChart, DonutChart, Funnel, TrendChart } from "@/components/charts";
+import { Hero } from "@/components/Hero";
 import { StatCard } from "@/components/StatCard";
-import { Badge, DemoBadge, Notice, PageHeader, Section, Stars, StatusBadge } from "@/components/ui";
+import { Badge, DemoBadge, Notice, Section, Stars, StatusBadge } from "@/components/ui";
 import { INTEGRATIONS } from "@/lib/defaults";
 import { getCtx } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
@@ -39,17 +40,22 @@ export default async function CommandCenter() {
 
   return (
     <>
-      <PageHeader
+      <Hero
         eyebrow="Authority Command Center"
         title={`Assalam o Alaikum, ${first}`}
         description="Your reputation, review pipeline and brand authority in one view."
+        stats={[
+          { label: "Avg rating", value: m.totalReviews ? m.avgRating.toFixed(1) : "-" },
+          { label: "Reviews", value: String(m.totalReviews) },
+          { label: "AI mention", value: m.aiRate == null ? "-" : `${Math.round(m.aiRate)}%` },
+        ]}
         actions={
           <>
-            <Link href="/requests?new=1" className="btn-secondary">
-              <Send className="h-4 w-4" /> Request a review
-            </Link>
-            <Link href="/campaigns/new" className="btn-primary">
+            <Link href="/campaigns/new" className="btn-white">
               <Megaphone className="h-4 w-4" /> New campaign
+            </Link>
+            <Link href="/requests?new=1" className="btn-glass">
+              <Send className="h-4 w-4" /> Request a review
             </Link>
           </>
         }

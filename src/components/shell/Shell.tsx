@@ -9,7 +9,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { switchWorkspace, setDemoMode } from "@/app/actions/workspace";
 import { logout } from "@/app/actions/auth";
 import { ALL_NAV, NAV } from "@/lib/nav";
+import { motion, useReducedMotion } from "framer-motion";
 import { useToast } from "../client";
+import { Icon3D, ICON_TONES, type IconTone } from "../Icon3D";
+
+export const GROUP_TONE: IconTone[] = ["brand", "blue", "violet", "cyan", "emerald", "pink", "amber"];
 
 type Ws = { id: string; name: string };
 type Props = {
@@ -21,13 +25,14 @@ type Props = {
   role: string;
 };
 
-function Icon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
+export function Icon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
   const C = (Icons as Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>>)[name] ?? Icons.Circle;
   return <C className={className} strokeWidth={1.75} />;
 }
 
 export function Shell({ children, user, workspace, workspaces, unread, role, initialTheme, initialCollapsed }: Props & { initialTheme: "dark" | "light"; initialCollapsed: boolean }) {
   const pathname = usePathname();
+  const reduce = useReducedMotion();
   const router = useRouter();
   const toast = useToast();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -62,7 +67,7 @@ export function Shell({ children, user, workspace, workspaces, unread, role, ini
 
   const nav = (
     <nav className="flex-1 overflow-y-auto px-2.5 pb-6" aria-label="Main">
-      {NAV.map((g) => (
+      {NAV.map((g, gi) => (
         <div key={g.label} className="mt-4">
           {!collapsed ? <p className="px-2.5 pb-1.5 text-[0.64rem] font-semibold tracking-[0.16em] text-faint uppercase">{g.label}</p> : <div className="mx-3 mb-2 border-t border-line" />}
           {g.items.map((i) => (
@@ -71,10 +76,16 @@ export function Shell({ children, user, workspace, workspaces, unread, role, ini
               href={i.href}
               title={collapsed ? i.label : undefined}
               aria-current={active(i.href) ? "page" : undefined}
-              className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[0.84rem] transition ${active(i.href) ? "bg-elev text-fg" : "text-muted hover:bg-elev/60 hover:text-fg"} ${collapsed ? "justify-center" : ""}`}
+              className={`group relative flex items-center gap-2.5 rounded-xl px-2 py-[5px] text-[0.84rem] transition ${active(i.href) ? "bg-card font-semibold text-fg shadow-[0_6px_18px_-10px_rgba(10,60,160,0.35)] ring-1 ring-line" : "text-muted hover:bg-card/70 hover:text-fg"} ${collapsed ? "justify-center" : ""}`}
             >
-              {active(i.href) ? <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r bg-grad" /> : null}
-              <Icon name={i.icon} className={`h-4 w-4 shrink-0 ${active(i.href) ? "text-cyan" : "text-faint group-hover:text-muted"}`} />
+              {active(i.href) ? <span className="absolute top-2 bottom-2 -left-2.5 w-[3px] rounded-r bg-grad" /> : null}
+              {active(i.href) ? (
+                <Icon3D tone={GROUP_TONE[gi % GROUP_TONE.length]} size={28}><Icon name={i.icon} className="h-[15px] w-[15px]" /></Icon3D>
+              ) : (
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[30%] bg-elev transition group-hover:scale-105" style={{ color: ICON_TONES[GROUP_TONE[gi % GROUP_TONE.length]][1] }}>
+                  <Icon name={i.icon} className="h-[15px] w-[15px]" />
+                </span>
+              )}
               {!collapsed ? <span className="truncate">{i.label}</span> : null}
               {!collapsed && i.href === "/notifications" && unread ? <span className="ml-auto rounded-full bg-blue px-1.5 text-[0.65rem] font-bold text-[#04101f]">{unread}</span> : null}
             </Link>
@@ -96,7 +107,7 @@ export function Shell({ children, user, workspace, workspaces, unread, role, ini
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-light.png" alt="MADVERT LABS" className="block h-auto w-[150px] dark:hidden" />
           <span className="mt-2 flex items-center gap-1.5 text-[0.68rem] font-semibold tracking-[0.18em] text-faint uppercase">
-            <span className="h-1.5 w-1.5 rounded-full bg-cyan" /> Authority OS
+            <span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan opacity-60" /><span className="relative h-1.5 w-1.5 rounded-full bg-cyan" /></span> Authority OS
           </span>
         </>
       )}
@@ -106,7 +117,9 @@ export function Shell({ children, user, workspace, workspaces, unread, role, ini
 
   return (
     <div className="mesh flex min-h-dvh">
-      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2/80 backdrop-blur-xl transition-[width] lg:flex ${collapsed ? "w-[68px]" : "w-[252px]"}`}>
+      <span aria-hidden className="aurora-3" />
+      <span aria-hidden className="grid-bg" />
+      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-[var(--glass)] backdrop-blur-2xl transition-[width] lg:flex ${collapsed ? "w-[68px]" : "w-[252px]"}`}>
         {brand}
         {nav}
         <button
@@ -126,16 +139,16 @@ export function Shell({ children, user, workspace, workspaces, unread, role, ini
 
       {mobile ? (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setMobile(false)} />
-          <aside className="relative flex h-full w-[280px] flex-col border-r border-line bg-bg-2">
+          <div className="absolute inset-0 bg-[#0a1330]/40 backdrop-blur-sm" onClick={() => setMobile(false)} />
+          <motion.aside initial={{ x: -300 }} animate={{ x: 0 }} transition={{ type: "spring", stiffness: 320, damping: 32 }} className="relative flex h-full w-[284px] max-w-[86vw] flex-col border-r border-line bg-bg">
             {brand}
             {nav}
-          </aside>
+          </motion.aside>
         </div>
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-bg/75 px-3 py-2.5 backdrop-blur-xl sm:px-5">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-[var(--glass)] px-3 py-2.5 backdrop-blur-xl sm:px-5">
           <button className="btn-ghost btn-sm lg:hidden" onClick={() => setMobile(true)} aria-label="Open navigation">
             <Icons.Menu className="h-5 w-5" />
           </button>
@@ -208,7 +221,9 @@ export function Shell({ children, user, workspace, workspaces, unread, role, ini
           </div>
         </header>
         <main id="main" className="mx-auto w-full max-w-[1500px] flex-1 px-3 py-6 sm:px-6 lg:px-8">
-          {children}
+          <motion.div key={pathname} initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+            {children}
+          </motion.div>
         </main>
       </div>
       {palette ? <CommandPalette onClose={() => setPalette(false)} /> : null}

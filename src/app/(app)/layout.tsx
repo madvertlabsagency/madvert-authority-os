@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
   const jar = await cookies();
   return (
-    <Shell initialTheme={jar.get("mao-theme")?.value === "light" ? "light" : "dark"} initialCollapsed={jar.get("mao-collapsed")?.value === "1"} user={{ name: ctx.user.name, email: ctx.user.email }} workspace={ctx.workspace} workspaces={memberships} unread={unread} role={ctx.role}>
+    <Shell initialTheme={jar.get("mao-theme")?.value === "dark" ? "dark" : "light"} initialCollapsed={jar.get("mao-collapsed")?.value === "1"} user={{ name: ctx.user.name, email: ctx.user.email }} workspace={ctx.workspace} workspaces={memberships} unread={unread} role={ctx.role}>
       {children}
     </Shell>
   );

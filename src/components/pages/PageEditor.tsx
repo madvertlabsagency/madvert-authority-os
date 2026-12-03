@@ -68,7 +68,7 @@ export function PageEditor({ id, initial, publicUrl, qr, canWrite }: { id: strin
           <div className="grid gap-2 sm:grid-cols-3">
             {PAGE_TEMPLATES.map((t) => (
               <button key={t} type="button" disabled={!canWrite} onClick={() => set("template", t)} className={`rounded-xl border p-3 text-left transition ${v.template === t ? "border-blue bg-blue/10" : "border-line hover:border-line-strong"}`}>
-                <span className={`mb-2 block h-10 rounded-lg ${t.includes("light") || t.includes("corporate") ? "bg-gradient-to-br from-white to-slate-200" : "bg-gradient-to-br from-[#0b1020] via-[#14214a] to-[#2a1a5e]"}`} />
+                <span className={`mb-2 block h-10 rounded-lg ${t === "minimal_corporate" || t === "elegant_light" ? "bg-gradient-to-br from-white to-slate-200" : "bg-gradient-to-br from-[#dff3ff] via-[#eef0ff] to-[#e6dcff]"}`} />
                 <span className="block text-[0.82rem] font-semibold">{TEMPLATE_INFO[t].name}</span>
                 <span className="block text-[0.72rem] text-muted">{TEMPLATE_INFO[t].desc}</span>
               </button>
@@ -138,7 +138,7 @@ export function PageEditor({ id, initial, publicUrl, qr, canWrite }: { id: strin
             </div>
           </div>
           <div className="flex justify-center overflow-hidden rounded-xl border border-line bg-bg-2 p-3">
-            <iframe key={previewKey} title="Review page preview" src={`${publicUrl.replace(/^https?:\/\/[^/]+/, "")}?preview=1`} className={`rounded-lg border border-line bg-black ${device === "mobile" ? "h-[680px] w-[375px]" : "h-[640px] w-full"}`} />
+            <iframe key={previewKey} title="Review page preview" src={`${publicUrl.replace(/^https?:\/\/[^/]+/, "")}?preview=1`} className={`rounded-lg border border-line bg-white ${device === "mobile" ? "h-[680px] w-[375px]" : "h-[640px] w-full"}`} />
           </div>
           <p className="mt-2 text-[0.72rem] text-faint">Preview shows the saved version. Previews do not record visits or feedback.</p>
         </section>
