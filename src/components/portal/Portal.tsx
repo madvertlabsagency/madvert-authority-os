@@ -102,44 +102,97 @@ export function Portal(p: PortalProps) {
       setError("Copy did not work. Select your text and copy it manually.");
     }
   };
+  /** Copies the customer's words (if any) and opens the platform. Both start inside the click so pop-up blockers allow it. */
   const open = (pl: PortalProps["platforms"][number]) => {
     setClicked((s) => new Set(s).add(pl.id));
+    if (text.trim().length > 1) {
+      navigator.clipboard
+        ?.writeText(text)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        })
+        .catch(() => {});
+    }
     if (!p.preview) post("/api/public/event", { ...ident, type: "platform_click", platform: pl.platform }).catch(() => {});
     window.open(pl.url, "_blank", "noopener,noreferrer");
   };
 
   const fade = (d = 0) => (reduce ? {} : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, delay: d, ease: [0.22, 1, 0.36, 1] as const } });
+  const google = p.platforms.find((x) => x.platform === "google_business");
+  const others = p.platforms.filter((x) => x !== google);
+  const hasText = text.trim().length > 1;
+  const tile = (pl: PortalProps["platforms"][number], size = "h-11 w-11 text-[1rem]") => {
+    const c = PLATFORM[pl.platform]?.color ?? p.brandColor;
+    return (
+      <span className={`icon3d shrink-0 font-black ${size}`} style={{ "--i1": "#ffffff66", "--i2": c, "--i3": c, background: `linear-gradient(145deg, color-mix(in srgb, ${c} 65%, white), ${c})` } as CSSProperties} aria-hidden>
+        {(PLATFORM[pl.platform]?.label ?? pl.label).slice(0, 1)}
+      </span>
+    );
+  };
   const destinations = (
     <section className={`rounded-3xl p-5 sm:p-6 ${t.card}`} aria-labelledby="dest-title">
-      <h2 id="dest-title" className="text-[1.05rem] font-bold">
-        Share it publicly
-      </h2>
-      <p className={`mb-4 text-[0.86rem] ${t.muted}`}>Choose any platform you like. Each site has its own sign-in and review form, and some may ask for extra details.</p>
-      {p.showCopyTool && text.trim().length > 10 ? (
-        <div className={`mb-4 flex flex-wrap items-center gap-2 rounded-2xl p-3 ${t.soft}`}>
-          <p className="flex-1 text-[0.82rem]">Your words are ready to paste on any platform.</p>
+      {google ? (
+        <>
+          <h2 id="dest-title" className="text-[1.05rem] font-bold">
+            Post your review on Google
+          </h2>
+          <p className={`mb-4 text-[0.86rem] ${t.muted}`}>
+            {hasText ? "One tap copies your words and opens Google. Paste them, pick your stars and press Post." : "Tap below to open Google. If you write your words above first, we copy them for you so you only need to paste."}
+          </p>
+          <button type="button" onClick={() => open(google)} className="portal-primary group flex w-full items-center gap-4 rounded-2xl p-4 text-left text-white shadow-[0_18px_40px_-16px_rgba(66,133,244,0.75)] transition hover:-translate-y-0.5" style={{ background: "linear-gradient(120deg, #4285F4, #34A853 60%, #0a8fff)" }}>
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-[1.35rem] font-black text-[#4285F4] shadow-md" aria-hidden>
+              G
+            </span>
+            <span className="flex-1">
+              <span className="block text-[1.05rem] font-extrabold">{hasText ? "Copy and post on Google" : "Review us on Google"}</span>
+              <span className="block text-[0.78rem] text-white/85">{clicked.has(google.id) ? (hasText ? "Copied and opened. Paste with a long-press or Ctrl+V." : "Opened in a new tab.") : "Opens Google in a new tab"}</span>
+            </span>
+            {clicked.has(google.id) ? <Check className="h-5 w-5" /> : <ArrowUpRight className="h-5 w-5 opacity-80 transition group-hover:opacity-100" />}
+          </button>
+          <p className={`mt-2 text-[0.74rem] ${t.muted}`}>Google posts reviews only from your own Google account, so the last step is yours. It takes about 20 seconds.</p>
+        </>
+      ) : (
+        <>
+          <h2 id="dest-title" className="text-[1.05rem] font-bold">
+            Share it publicly
+          </h2>
+          <p className={`mb-4 text-[0.86rem] ${t.muted}`}>Choose any platform you like. Each site has its own sign-in and review form, and some may ask for extra details.</p>
+        </>
+      )}
+      {others.length ? (
+        <div className={google ? "mt-6 border-t border-[#e3eafb] pt-5" : ""}>
+          {google ? (
+            <>
+              <h3 className="text-[0.95rem] font-bold">Paste the same words here as well</h3>
+              <p className={`mb-3 text-[0.82rem] ${t.muted}`}>Optional. Each button copies your review again and opens the site, so it saves you retyping. Some sites ask for a few extra details.</p>
+            </>
+          ) : null}
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {others.map((pl) => (
+              <li key={pl.id}>
+                <button type="button" onClick={() => open(pl)} className={`group flex w-full items-center gap-3 rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${t.soft}`}>
+                  {tile(pl)}
+                  <span className="flex-1">
+                    <span className="block text-[0.92rem] font-semibold">{pl.label}</span>
+                    <span className={`block text-[0.74rem] ${t.muted}`}>{clicked.has(pl.id) ? (hasText ? "Copied and opened. Paste it there." : "Opened in a new tab.") : hasText ? "Copies your review, then opens" : "Opens in a new tab"}</span>
+                  </span>
+                  {clicked.has(pl.id) ? <Check className="h-4 w-4 text-emerald-500" /> : <ArrowUpRight className="h-4 w-4 opacity-60 transition group-hover:opacity-100" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {p.showCopyTool && hasText ? (
+        <div className={`mt-4 flex flex-wrap items-center gap-2 rounded-2xl p-3 ${t.soft}`}>
+          <p className="flex-1 text-[0.82rem]">Need to copy your words again?</p>
           <button type="button" className={t.btn} onClick={copy}>
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy My Review"}
           </button>
         </div>
       ) : null}
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {p.platforms.map((pl) => (
-          <li key={pl.id}>
-            <button type="button" onClick={() => open(pl)} className={`group flex w-full items-center gap-3 rounded-2xl p-4 text-left transition hover:-translate-y-0.5 ${t.soft}`}>
-              <span className="icon3d h-11 w-11 text-[1rem] font-black" style={{ "--i1": "#ffffff66", "--i2": PLATFORM[pl.platform]?.color ?? p.brandColor, "--i3": PLATFORM[pl.platform]?.color ?? p.brandColor, background: `linear-gradient(145deg, color-mix(in srgb, ${PLATFORM[pl.platform]?.color ?? p.brandColor} 65%, white), ${PLATFORM[pl.platform]?.color ?? p.brandColor})` } as CSSProperties} aria-hidden>
-                {(PLATFORM[pl.platform]?.label ?? pl.label).slice(0, 1)}
-              </span>
-              <span className="flex-1">
-                <span className="block text-[0.92rem] font-semibold">{pl.label}</span>
-                <span className={`block text-[0.74rem] ${t.muted}`}>{clicked.has(pl.id) ? "Opened. Continue to another platform if you like." : "Opens in a new tab"}</span>
-              </span>
-              {clicked.has(pl.id) ? <Check className="h-4 w-4 text-emerald-400" /> : <ArrowUpRight className="h-4 w-4 opacity-60 transition group-hover:opacity-100" />}
-            </button>
-          </li>
-        ))}
-        {!p.platforms.length ? <li className={`text-[0.85rem] ${t.muted}`}>No public review platforms are set up yet.</li> : null}
-      </ul>
+      {!p.platforms.length ? <p className={`text-[0.85rem] ${t.muted}`}>No public review platforms are set up yet.</p> : null}
     </section>
   );
 
@@ -186,7 +239,7 @@ export function Portal(p: PortalProps) {
                   <h2 id="fb-title" className="text-[1.05rem] font-bold">
                     How was your experience?
                   </h2>
-                  <p className={`mb-4 text-[0.86rem] ${t.muted}`}>Write it once here. Your honest words help us improve, and you can copy them to any platform below.</p>
+                  <p className={`mb-4 text-[0.86rem] ${t.muted}`}>Write it once here. Then post the same words on Google below with one tap, and on any other platform if you like.</p>
                   {p.askRating ? (
                     <div className="mb-4" role="radiogroup" aria-label="Optional rating">
                       <p className={`mb-1.5 text-[0.78rem] ${t.muted}`}>Rating (optional)</p>
@@ -220,7 +273,7 @@ export function Portal(p: PortalProps) {
                     <Check className="h-8 w-8" />
                   </motion.span>
                   <h2 className="text-[1.15rem] font-bold">{p.thankYou}</h2>
-                  <p className={`mt-1 text-[0.88rem] ${t.muted}`}>If you would like to, you can also share your experience publicly below.</p>
+                  <p className={`mt-1 text-[0.88rem] ${t.muted}`}>If you would like to, you can also post the same words publicly below. Your text is still saved here.</p>
                 </div>
               )}
             </motion.section>

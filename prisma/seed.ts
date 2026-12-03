@@ -128,6 +128,14 @@ async function main() {
     });
   }
 
+  // Google review link supplied by the MADVERT LABS owner. Only filled in while the URL is still empty,
+  // so a link edited later in Review Collection Pages is never overwritten.
+  const reviewPage = await db.reviewPage.findFirst({ where: { workspaceId: ws.id, slug: "madvert-labs" } });
+  if (reviewPage) {
+    const g = await db.reviewPagePlatform.findFirst({ where: { pageId: reviewPage.id, platform: "google_business" } });
+    if (g && !g.url) await db.reviewPagePlatform.update({ where: { id: g.id }, data: { url: "https://share.google/tivHU8LWoM6MHaogr", enabled: true, position: 0 } });
+  }
+
   if (!(await db.communicationTemplate.count({ where: { workspaceId: ws.id, isDemo: false } })))
     await db.communicationTemplate.createMany({ data: DEFAULT_TEMPLATES.map((t) => ({ ...t, workspaceId: ws!.id, approval: t.channel === "whatsapp" ? "pending" : "not_required" })) });
 
